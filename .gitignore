@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# Environment & Secrets
+.env
+*.pem
+*firebase*credentials*.json
+
+# Databases & Logs
+*.db
+*.sqlite
+*.sqlite3
+logs/
+captures/
+*.log
+
+# YOLO & OpenCV weights / media
+*.pt
+*.onnx
+*.weights
+*.cfg
+runs/
+weights/
+
+# Arduino / PlatformIO
+.pio/
+*.hex
+*.elf
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

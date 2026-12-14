@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CropGuard IoT — Wildlife & Bird Crop Protection Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">🌾</div>
+      <div>
+        <h1>CropGuard IoT</h1>
+        <p class="subtitle">AI Vision (YOLOv8 + OpenCV) &bull; Raspberry Pi &bull; ESP32 &bull; GSM &bull; Electric Fence</p>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div class="farmer-badge">Farmer: <strong>{{ farmer_name }}</strong></div>
+      <div id="armedPill" class="status-pill armed">SYSTEM ARMED</div>
+      {% if auth_enabled %}
+      <form method="POST" action="{{ url_for('logout') }}">
+        <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Top Summary KPIs -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Intrusions</span>
+        <strong id="kpiTotalAlerts" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card warn">
+        <span class="kpi-label">Unread Alerts</span>
+        <strong id="kpiUnreadAlerts" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card danger">
+        <span class="kpi-label">Electric Fence Triggers</span>
+        <strong id="kpiFenceTriggers" class="kpi-value">0</strong>
+      </div>
+      <div class="kpi-card info">
+        <span class="kpi-label">Real SMS Sent / Simulated</span>
+        <strong id="kpiSmsSent" class="kpi-value">0 / 0</strong>
+      </div>
+    </section>
+
+    <!-- Hardware Control, LCD Status & Quick Simulator -->
+    <section class="grid-two">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Relay &amp; Deterrent Control Panel</h2>
+          <button id="btnClearDeterrents" class="btn btn-secondary btn-sm">Reset Relays</button>
+        </div>
+
+        <div class="lcd-bezel" aria-label="16x2 I2C LCD Preview">
+          <div class="lcd-label">16x2 LCD Field Display</div>
+          <div class="lcd-screen">
+            <div id="lcdLine1">System Active</div>
+            <div id="lcdLine2">Monitoring Field</div>
+          </div>
+        </div>
+
+        <div class="control-grid">
+          <button id="btnToggleArm" class="control-tile active" data-state="1">
+            <span class="tile-title">Master Arm</span>
+            <span id="lblArmed" class="tile-state">ARMED</span>
+          </button>
+          <button id="btnToggleHorn" class="control-tile" data-state="0">
+            <span class="tile-title">Horn Alarm Relay</span>
+            <span id="lblHorn" class="tile-state">OFF</span>
+          </button>
+          <button id="btnToggleFence" class="control-tile" data-state="0">
+            <span class="tile-title">Electric Fence Relay</span>
+            <span id="lblFence" class="tile-state">OFF</span>
+          </button>
+          <button id="btnToggleLight" class="control-tile" data-state="0">
+            <span class="tile-title">Strobe Light Relay</span>
+            <span id="lblLight" class="tile-state">OFF</span>
+          </button>
+        </div>
+
+        <p class="safety-note">
+          Safety Interlock: Electric fence relay auto-cuts off after 10s max active window and cannot be energized while disarmed.
+        </p>
+
+        <div class="heartbeat-row">
+          <span>Raspberry Pi Cam: <strong id="hbPi">Waiting...</strong></span>
+          <span>ESP32 Sensor Node: <strong id="hbEsp32">Waiting...</strong></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Demo Simulator &amp; Threat Breakdown</h2>
+          <span class="badge-muted">No-Hardware Test Mode</span>
+        </div>
+        <p class="help-text">
+          Simulate a wildlife or bird intrusion to test deterrent policies, 16x2 LCD updates,
+          SQLite persistence, and notification logging end-to-end.
+        </p>
+        <div class="sim-buttons">
+          <button class="btn btn-danger sim-btn" data-animal="wild boar" data-dist="95">🐗 Simulate Wild Boar</button>
+          <button class="btn btn-danger sim-btn" data-animal="elephant" data-dist="140">🐘 Simulate Elephant</button>
+          <button class="btn btn-warning sim-btn" data-animal="deer" data-dist="120">🦌 Simulate Deer</button>
+          <button class="btn btn-info sim-btn" data-animal="bird" data-dist="60">🐦 Simulate Bird / Crow</button>
+        </div>
+
+        <h3 class="subhead">Detected Species Summary</h3>
+        <div id="speciesBreakdown" class="species-list">
+          <span class="muted">No detections recorded yet.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alerts Log -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Real-Time Intrusion Alerts</h2>
+        <button id="btnAckAll" class="btn btn-secondary btn-sm">Acknowledge All</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Threat</th>
+              <th>Source</th>
+              <th>Confidence / Dist</th>
+              <th>Deterrents Activated</th>
+              <th>Notification Channel</th>
+              <th>Snapshot</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="alertsBody">
+            <tr><td colspan="8" class="muted center">Loading alerts...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Sensor Telemetry & GSM SMS Logs -->
+    <section class="grid-two">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>ESP32 Sensor Telemetry (PIR + Ultrasonic + Solar)</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Node</th>
+                <th>PIR</th>
+                <th>Distance</th>
+                <th>Battery / Solar</th>
+              </tr>
+            </thead>
+            <tbody id="sensorsBody">
+              <tr><td colspan="5" class="muted center">Waiting for ESP32 telemetry...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>SMS / Alert Dispatch Log</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Channel</th>
+                <th>Recipient</th>
+                <th>Message</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="smsBody">
+              <tr><td colspan="5" class="muted center">No alerts dispatched yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

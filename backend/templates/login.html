@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — CropGuard IoT Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="login-header">
+      <div class="brand-icon">🌾</div>
+      <h1>CropGuard IoT</h1>
+      <p class="subtitle">Farmer Monitoring &amp; Deterrent Control Portal</p>
+    </div>
+
+    {% if error %}
+      <div class="alert-banner">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('login') }}" class="login-form">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" required autocomplete="username" placeholder="farmer" />
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter password" />
+
+      <button type="submit" class="btn btn-success btn-full">Sign In to Field Monitor</button>
+    </form>
+
+    <p class="login-hint">
+      Default credentials are configured via <code>DASHBOARD_USER</code> and
+      <code>DASHBOARD_PASSWORD</code> in <code>.env</code>.
+    </p>
+  </main>
+</body>
+</html>
